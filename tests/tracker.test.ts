@@ -41,3 +41,9 @@ test('adapter subscriptions, dismiss, manual unpair and reset', async () => {
   sim.reset(); assert.deepEqual(sim.getState(),initialState()); assert.equal(calls,7);
   unsubscribe(); sim.move(5); assert.equal(calls,7);
 });
+test('obstruction can disconnect without changing actual simulated distance',async()=>{
+ const sim=new Simulator();await sim.connect();sim.move(15);assert.equal(sim.getState().connected,true);
+ sim.setObstruction(1);assert.equal(sim.getState().distance,15);assert.equal(sim.getState().connected,false);
+ assert.equal(sim.getState().alert,true);sim.setObstruction(0);assert.equal(sim.getState().connected,true);
+ assert.equal(sim.getState().lastSeen?.lat,null);assert.equal(sim.getState().lastSeen?.lon,null);
+});

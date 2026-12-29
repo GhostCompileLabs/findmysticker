@@ -1,0 +1,61 @@
+import React,{useEffect,useMemo,useRef} from 'react';
+import {Canvas,useThree,useFrame} from '@react-three/fiber';
+import * as T from 'three';
+import {obstacles,spots,type Point} from './demoEngine';
+export const objects=['Pen','Vape','Keys','Wallet','Earbuds case','TV remote','Glasses case','USB drive'] as const;
+export type Item=typeof objects[number];
+type V=[number,number,number];
+function Box({p=[0,0,0],s,c,metal=0,rough=.75,onClick}:{p?:V;s:V;c:string;metal?:number;rough?:number;onClick?:()=>void}){
+ return <mesh position={p} castShadow receiveShadow onClick={onClick?e=>{e.stopPropagation();onClick()}:undefined}><boxGeometry args={s}/><meshStandardMaterial color={c} roughness={rough} metalness={metal}/></mesh>
+}
+function Round({p=[0,0,0],s,c,r=.1,metal=0}:{p?:V;s:V;c:string;r?:number;metal?:number}){
+ const geom=useMemo(()=>{const [w,h,d]=s;const radius=Math.min(r,w/2-.002,d/2-.002);const x=-w/2,z=-d/2;const shape=new T.Shape();shape.moveTo(x+radius,z);shape.lineTo(x+w-radius,z);shape.quadraticCurveTo(x+w,z,x+w,z+radius);shape.lineTo(x+w,z+d-radius);shape.quadraticCurveTo(x+w,z+d,x+w-radius,z+d);shape.lineTo(x+radius,z+d);shape.quadraticCurveTo(x,z+d,x,z+d-radius);shape.lineTo(x,z+radius);shape.quadraticCurveTo(x,z,x+radius,z);let g=new T.ExtrudeGeometry(shape,{depth:Math.max(.002,h-.02),bevelEnabled:true,bevelThickness:.01,bevelSize:.01,bevelSegments:2,curveSegments:9,steps:1});g.rotateX(-Math.PI/2);g.translate(0,-h/2,0);return g},[s[0],s[1],s[2],r]);useEffect(()=>()=>geom.dispose(),[geom]);
+ return <mesh position={p} geometry={geom} castShadow receiveShadow><meshStandardMaterial color={c} roughness={.55} metalness={metal}/></mesh>
+}
+function Cylinder({p=[0,0,0],r,h,c,rot=[0,0,0],metal=0}:{p?:V;r:number;h:number;c:string;rot?:V;metal?:number}){return <mesh position={p} rotation={rot} castShadow receiveShadow><cylinderGeometry args={[r,r,h,32]}/><meshStandardMaterial color={c} metalness={metal} roughness={.45}/></mesh>}
+function StickerMark({s=[.48,.038,.30],p=[0,.12,0]}:{s?:V;p?:V}){return <group position={p}><Round s={s} c="#FFD83D" r={.065}/><Box p={[s[0]*.24,.028,-s[2]*.23]} s={[.05,.009,.05]} c="#82CFFF"/><Box p={[-.05,.028,.015]} s={[s[0]*.38,.009,.018]} c="#101B30"/></group>}
+export function ObjectModel({item,attached=false}:{item:Item;attached?:boolean}){
+ const long=item==='Pen'; const slim=item==='TV remote'||item==='USB drive'; const surface=long?.13:item==='Keys'?.10:item==='Vape'?.22:item==='Earbuds case'?.24:item==='Wallet'?.15:.19;
+ return <group>
+ {item==='Pen'?<><Cylinder r={.12} h={2.05} c="#263B56" rot={[0,0,Math.PI/2]} metal={.35}/><mesh position={[1.17,0,0]} rotation={[0,0,-Math.PI/2]}><coneGeometry args={[.12,.3,32]}/><meshStandardMaterial color="#B7C5D6" metalness={.7} roughness={.3}/></mesh><Cylinder p={[-1.08,0,0]} r={.13} h={.16} c="#C1CBD7" rot={[0,0,Math.PI/2]} metal={.5}/><Box p={[-.66,.14,.025]} s={[.65,.06,.10]} c="#9BAABC" metal={.6}/></>:
+ item==='Vape'?<><Round s={[1.65,.39,.59]} c="#41536D" r={.18} metal={.38}/><Round p={[.89,0,0]} s={[.4,.27,.46]} c="#101B30" r={.12}/><Box p={[-.59,.213,0]} s={[.26,.015,.13]} c="#080F1E"/><Box p={[-.59,.225,0]} s={[.1,.006,.025]} c="#82CFFF"/></>:
+ item==='Keys'?<><mesh rotation={[-Math.PI/2,0,0]} position={[-.63,.02,0]}><torusGeometry args={[.3,.045,16,36]}/><meshStandardMaterial color="#B8C4D2" metalness={.8} roughness={.3}/></mesh>{[-.23,.23].map((z,i)=><group key={z} position={[.14,0,z]} rotation={[0,i?-.22:.20,0]}><Round s={[.65,.16,.38]} c="#273C56" r={.15}/><Box p={[.62,0,0]} s={[.8,.075,.18]} c="#B8C5D4" metal={.75}/>{[.7,.9].map(x=><Box key={x} p={[x,0,.12]} s={[.11,.07,.11]} c="#B8C5D4" metal={.6}/>)}</group>)}</>:
+ item==='Wallet'?<><Round s={[1.85,.27,1.3]} c="#604b3a" r={.15}/><Round p={[0,.015,0]} s={[1.8,.11,1.23]} c="#82664c" r={.12}/><Box p={[0,.142,.42]} s={[1.5,.008,.016]} c="#bda48c"/></>:
+ item==='Earbuds case'?<><Round s={[1.35,.44,.92]} c="#E6EBF1" r={.26}/><Box p={[0,.23,-.19]} s={[1.05,.008,.015]} c="#A5B4C6"/><Box p={[0,.23,.32]} s={[.06,.01,.045]} c="#82CFFF"/></>:
+ item==='TV remote'?<><Round s={[2.2,.33,.64]} c="#21344F" r={.17}/>{Array.from({length:8},(_,i)=><Cylinder key={i} p={[.78-i*.18,.18,i%2?.13:-.13]} r={.06} h={.04} c={i===0?'#a95d53':'#8494AA'}/>)}</>:
+ item==='Glasses case'?<><Round s={[2.3,.34,.97]} c="#786b59" r={.32}/><Box p={[0,.175,.37]} s={[1.6,.008,.025]} c="#cab9a1"/></>:
+ <><Round s={[1.25,.32,.57]} c="#334B65" r={.10}/><Box p={[.83,0,0]} s={[.48,.17,.41]} c="#B3C2D2" metal={.8}/><Box p={[.89,.093,0]} s={[.22,.009,.22]} c="#22344D"/></>}
+ {attached&&<StickerMark p={[item==='TV remote'?-.78:item==='Keys'?.02:0,surface+.016,0]} s={[long?.72:slim?.43:.50,.032,long?.13:slim?.25:.34]}/>}
+ </group>
+}
+function Fit({angle,room}:{angle:number;room:boolean}){const {camera,size}=useThree();useEffect(()=>{if(camera instanceof T.OrthographicCamera){const radius=room?16:6;camera.position.set(Math.sin(angle)*radius,room?14:4.5,Math.cos(angle)*radius);camera.lookAt(0,room?.25:0,0);camera.zoom=room?Math.min(size.width/12.8,size.height/10.1):Math.min(size.width/3.6,size.height/2.7);camera.updateProjectionMatrix()}},[camera,size,angle,room]);return null}
+class Boundary extends React.Component<{children:React.ReactNode;fallback:React.ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return{failed:true}}render(){return this.state.failed?this.props.fallback:this.props.children}}
+export function ObjectPreview({item,attached,attach}:{item:Item;attached:boolean;attach:()=>void}){const fallback=<div className="demo-fallback-object">{item}<span>{attached?'Stikko attached':'Ready to attach'}</span></div>;return <div className="demo-object-view" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();attach()}}><Boundary fallback={fallback}><Canvas orthographic camera={{position:[5,4,6],near:.1,far:100}} dpr={[1,1.5]} shadows fallback={fallback}><Fit angle={.55} room={false}/><ambientLight intensity={1.7}/><directionalLight position={[-3,7,4]} intensity={3.2} color="#FFF8ED" castShadow shadow-mapSize={[1024,1024]}/><directionalLight position={[3,2,-4]} intensity={1.1} color="#B8D9FF"/><group onClick={attach}><ObjectModel item={item} attached={attached}/></group><mesh rotation={[-Math.PI/2,0,0]} position={[0,-.26,0]} receiveShadow><planeGeometry args={[12,12]}/><shadowMaterial opacity={.22}/></mesh></Canvas></Boundary></div>}
+function Plant({p}:{p:V}){return <group position={p}><Cylinder p={[0,.23,0]} r={.28} h={.46} c="#ad9377"/><Cylinder p={[0,.48,0]} r={.25} h={.03} c="#564a37"/>{Array.from({length:7},(_,i)=><mesh key={i} position={[Math.cos(i*2.4)*.20,.72+(i%3)*.14,Math.sin(i*2.4)*.19]} rotation={[Math.sin(i)*.55,0,Math.cos(i)*.6]} castShadow><sphereGeometry args={[.22,12,10]}/><meshStandardMaterial color={i%2?'#59745b':'#34553b'} roughness={.9}/></mesh>)}</group>}
+function Room({move,inspect}:{move:(p:Point)=>void;inspect:(i:number)=>void}){
+ const group=(i:number,children:React.ReactNode)=><group position={[obstacles[i].x,0,obstacles[i].z]} onClick={e=>{e.stopPropagation();inspect(i)}}>{children}</group>;
+ return <>
+ <mesh rotation={[-Math.PI/2,0,0]} receiveShadow onClick={e=>{e.stopPropagation();move([e.point.x,e.point.z])}}><planeGeometry args={[10,8]}/><meshStandardMaterial color="#806B59" roughness={.94}/></mesh>
+ {Array.from({length:15},(_,i)=><Box key={i} p={[-4.7+i*.67,.005,0]} s={[.009,.007,8]} c="#5C5048"/>)}
+ <Box p={[0,1,-4.09]} s={[10,2,.18]} c="#99AABE"/><Box p={[-5.09,.65,0]} s={[.18,1.3,8]} c="#899BB3"/>
+ <Box p={[.1,.013,-.5]} s={[6.7,.025,4.4]} c="#5B6C84"/><Box p={[.1,.029,-.5]} s={[6.35,.006,4.05]} c="#485A72"/>
+ {group(0,<><Round p={[0,.35,0]} s={[3.8,.64,1.65]} c="#304963" r={.18}/><Round p={[0,.94,-.65]} s={[3.8,.9,.39]} c="#2B435D" r={.19}/>{[-1.12,0,1.12].map(x=><Round key={x} p={[x,.72,.08]} s={[1.08,.30,1.04]} c="#486582" r={.15}/>)}{[-1.7,1.7].map(x=><Round key={x} p={[x,.78,0]} s={[.37,.74,1.48]} c="#385471" r={.15}/>)}<Round p={[-1.17,1.03,-.24]} s={[.63,.48,.32]} c="#B0B9C7" r={.15}/><Round p={[1.2,1.01,-.28]} s={[.58,.42,.31]} c="#2C3D57" r={.14}/></>)}
+ {group(1,<><Round p={[0,.70,0]} s={[2.15,.16,1.25]} c="#795e46" r={.16}/>{[-.76,.76].map(x=>[-.39,.39].map(z=><Box key={x+','+z} p={[x,.33,z]} s={[.14,.66,.14]} c="#514638"/>))}<Box p={[-.45,.82,.14]} s={[.45,.07,.55]} c="#d8d0be"/><Box p={[-.45,.87,.14]} s={[.37,.04,.49]} c="#3E5675"/><Cylinder p={[.68,.83,-.32]} r={.12} h={.10} c="#e1dbcc"/></>)}
+ {group(2,<><Round p={[0,.46,0]} s={[2.15,.9,1.35]} c="#a1886c" r={.065}/>{[-.7,0,.7].map(x=><Box key={x} p={[x,.47,.684]} s={[.62,.72,.025]} c="#b69c7e"/>)}<Box p={[0,1.56,-.37]} s={[1.94,1.20,.10]} c="#0A1323" rough={.3}/><Box p={[0,1.56,-.31]} s={[1.78,1.04,.013]} c="#20344E"/><Box p={[0,.97,-.32]} s={[.77,.08,.45]} c="#172536"/></>)}
+ {group(3,<><Round p={[0,.35,0]} s={[1.35,.62,1.7]} c="#6B7687" r={.21}/><Round p={[0,.90,-.58]} s={[1.35,.86,.39]} c="#6B7687" r={.18}/><Round p={[0,.75,0]} s={[1,.25,1.05]} c="#8995A6" r={.2}/>{[-.56,.56].map(x=><Round key={x} p={[x,.80,0]} s={[.25,.66,1.40]} c="#748197" r={.15}/>)}</>)}
+ <Plant p={[-4.52,0,-3.67]}/><Plant p={[4.45,0,-.7]}/>
+ <Cylinder p={[-4.55,.025,.25]} r={.32} h={.05} c="#635b4b"/><Cylinder p={[-4.55,1,.25]} r={.034} h={2} c="#81715c" metal={.5}/><Cylinder p={[-4.55,2,.25]} r={.29} h={.36} c="#e4dcc8"/>
+ <Box p={[.3,1.37,-3.98]} s={[1.9,.83,.07]} c="#76654d"/><Box p={[.3,1.37,-3.93]} s={[1.73,.68,.02]} c="#B9CBDF"/><Box p={[.57,1.35,-3.91]} s={[.53,.54,.01]} c="#536F92"/><Box p={[-.06,1.28,-3.90]} s={[.61,.3,.01]} c="#D5DEEA"/>
+ </>;
+}
+function Line({points,color}:{points:V[];color:string}){const geo=useMemo(()=>new T.BufferGeometry().setFromPoints(points.map(p=>new T.Vector3(...p))),[points]);useEffect(()=>()=>geo.dispose(),[geo]);return <primitive object={new T.Line(geo,new T.LineBasicMaterial({color,transparent:true,opacity:.75}))}/>}
+function Ping({p}:{p:Point}){const ref=useRef<T.Mesh>(null);useFrame(({clock})=>{if(ref.current){const a=1+(clock.elapsedTime%1.7)*.65;ref.current.scale.set(a,a,a)}});return <mesh ref={ref} position={[p[0],.06,p[1]]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[.5,.58,48]}/><meshBasicMaterial color="#82CFFF" transparent opacity={.8} side={T.DoubleSide}/></mesh>}
+export function RoomScene({player,target,item,recovered,ringing,showSignal,trail,move,inspect,angle}:{player:Point;target:number;item:Item;recovered:boolean;ringing:boolean;showSignal:boolean;trail:Point[];move:(p:Point)=>void;inspect:(i:number)=>void;angle:number}){
+ const spot=spots[target],fallback=<div className="demo-floorplan"><div className="floor-room">{spots.map((s,i)=><button key={s.name} style={{left:(s.position[0]+5)*10+'%',top:(s.position[1]+4)*12.5+'%'}} onClick={()=>inspect(i)}>{s.name}</button>)}<span className="floor-player" style={{left:(player[0]+5)*10+'%',top:(player[1]+4)*12.5+'%'}}>You</span></div><small>WebGL unavailable · use accessible movement controls below</small></div>;
+ return <Boundary fallback={fallback}><Canvas shadows orthographic camera={{position:[10,14,16],near:.1,far:100}} dpr={[1,1.5]} fallback={fallback} onPointerMissed={()=>{}}><Fit angle={angle} room/><color attach="background" args={['#080F1E']}/><ambientLight intensity={.85}/><directionalLight position={[-5,10,5]} intensity={1.5} color="#F6E4CD" castShadow shadow-mapSize={[1536,1536]} shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} shadow-bias={-.0003}/><directionalLight position={[7,3,-6]} intensity={.55} color="#82B9F0"/><Room move={move} inspect={inspect}/>
+ <group position={[player[0],.11,player[1]]}><Cylinder r={.23} h={.16} c="#20344E"/><Cylinder p={[0,.10,0]} r={.17} h={.12} c="#82CFFF"/><mesh rotation={[-Math.PI/2,0,0]} position={[0,.01,0]}><ringGeometry args={[.29,.34,40]}/><meshBasicMaterial color="#82CFFF" side={T.DoubleSide}/></mesh></group>
+ {(showSignal||recovered)&&<Line points={[[player[0],.17,player[1]],[spot.position[0],.17,spot.position[1]]]} color="#82CFFF"/>}
+ {recovered&&<><group position={[spot.position[0],spot.height+.2,spot.position[1]]} scale={.35}><ObjectModel item={item} attached/></group>{trail.length>1&&<Line points={trail.map(p=>[p[0],.065,p[1]])} color="#FFD83D"/>}</>}
+ {ringing&&<Ping p={spot.position}/>}
+ </Canvas></Boundary>
+}

@@ -1,126 +1,131 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ArrowUpRight, Battery, BellRing, Bluetooth, BluetoothOff, ChevronDown, ChevronRight, CircleHelp, CircleStop, Crosshair, FlaskConical, Home, Layers3, LocateFixed, MapPin, Moon, Navigation, Radio, RotateCcw, Signal, Sun, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Simulator, proximity, signal, type Mode, type TrackerState } from './tracker';
 import { HardwareAdapter, hasBluetooth } from './hardware';
 import { startBeep, stopBeep } from './audio';
-import { Ripple } from './components/magicui/ripple';
-import { ShimmerButton } from './components/magicui/shimmer-button';
-import { NumberTicker } from './components/magicui/number-ticker';
-import { MagicCard } from './components/magicui/magic-card';
-import { BorderBeam } from './components/magicui/border-beam';
-import { useReducedMotion } from 'motion/react';
-import '@fontsource/space-grotesk/latin-500.css';
-import '@fontsource/space-grotesk/latin-700.css';
-import '@fontsource/geist/latin-400.css';
-import '@fontsource/geist/latin-500.css';
-import '@fontsource/geist/latin-600.css';
-import '@fontsource/geist/latin-700.css';
+import { Sticker, layers } from './Sticker';
+import '@fontsource/manrope/latin-400.css';
+import '@fontsource/manrope/latin-500.css';
+import '@fontsource/manrope/latin-600.css';
+import '@fontsource/manrope/latin-700.css';
 import './style.css';
+import { LiveDemo } from './LiveDemo';
 
-function Reading({ value, decimals = 0 }: {value: number; decimals?: number}) {
-  const reduce = useReducedMotion();
-  const initial = useRef(value);
-  const formatted = value.toFixed(decimals);
-  return <span className="numeric" aria-label={formatted}>{reduce ? formatted : <NumberTicker aria-hidden="true" value={value} startValue={initial.current} decimalPlaces={decimals} className="ticker-value" />}</span>;
+type Page = 'home'|'find'|'location'|'lab'|'concept'|'demo';
+type Log = {time:number;message:string;mode:Mode};
+const nav = [{id:'home',label:'Home',Icon:Home},{id:'find',label:'Find',Icon:Crosshair},{id:'location',label:'Location',Icon:MapPin},{id:'lab',label:'Lab',Icon:FlaskConical}] as const;
+const formatTime=(t:number)=>new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'});
+function BatteryRing({value}:{value:number|null}){
+ const pct=value??0;
+ return <div className={'battery-ring '+(value!==null&&value<=15?'low':'')} aria-label={value===null?'Battery unavailable':`Battery ${value}%`}><svg viewBox="0 0 48 48" aria-hidden="true"><circle className="battery-track" cx="24" cy="24" r="19"/><circle className="battery-fill" cx="24" cy="24" r="19" strokeDasharray={`${pct*1.194} 119.4`}/></svg><Battery size={17}/></div>;
 }
-
-function PeelMark({ink=false}: {ink?: boolean}) {
-  const surface=ink?'#121118':'#C5FF41';
-  const detail=ink?'#C5FF41':'#121118';
-  return <svg className="peel-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-    <path d="M23 6h39c4 0 8 2 11 5l17 18c3 3 4 7 4 12v37c0 12-7 19-19 19H23C11 97 4 90 4 78V25C4 13 11 6 23 6Z" fill={surface}/>
-    <path d="M64 8v19c0 8 5 12 13 12h15" fill="none" stroke={detail} strokeWidth="6" strokeLinejoin="round"/>
-    <path d="M53 47a18 18 0 0 1 0 25M65 42a30 30 0 0 1 0 36" stroke={detail} strokeWidth="7" fill="none" strokeLinecap="round"/>
-    <circle cx="41" cy="60" r="6.5" fill={detail}/>
-  </svg>;
-}
-function App() {
-  const [mode,setMode] = useState<Mode>('simulation');
-  const sim = useMemo(() => new Simulator(), []);
-  const hardware = useMemo(() => new HardwareAdapter(), []);
-  const adapter = mode === 'simulation' ? sim : hardware;
-  const [state,setState] = useState<TrackerState>(sim.getState());
-  const [busy,setBusy] = useState(false);
-  const [error,setError] = useState('');
-  const [showInfo,setShowInfo] = useState(false);
-  const [alerts,setAlerts] = useState(true);
-  useEffect(() => { setState(adapter.getState()); return adapter.subscribe(setState); }, [adapter]);
-  useEffect(() => { if (!state.ringing || mode !== 'simulation') stopBeep(); }, [state.ringing,mode]);
-  useEffect(() => {
-    if (!state.ringing) return;
-    const timer = window.setTimeout(() => { stopBeep(); void adapter.ring(false).catch(() => {}); }, 10000);
-    return () => clearTimeout(timer);
-  }, [state.ringing,adapter]);
-  useEffect(() => {
-    if (mode !== 'simulation' || !state.connected) return;
-    const timer = window.setInterval(() => sim.setBattery((sim.getState().battery ?? 0) - 1), 30000);
-    return () => clearInterval(timer);
-  }, [mode,state.connected,sim]);
-  useEffect(() => () => { stopBeep(); sim.dispose(); hardware.dispose(); }, [sim,hardware]);
-  async function run(action: () => Promise<void>) {
-    setBusy(true); setError('');
-    try { await action(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+function Bars({level}:{level:number}){return <div className="bars" aria-label={`${level} of 5 simulated signal bars`}>{Array.from({length:5},(_,i)=><i key={i} style={{height:5+i*4}} className={i<level?'active':''}/>)}</div>}
+function App(){
+ const [mode,setMode]=useState<Mode>('simulation');const [page,setPage]=useState<Page>('home');
+ const sim=useMemo(()=>{const s=new Simulator();void s.connect();return s;},[]);
+ const hardware=useMemo(()=>new HardwareAdapter(),[]);
+ const adapter=mode==='simulation'?sim:hardware;
+ const [state,setState]=useState<TrackerState>(sim.getState());
+ const [busy,setBusy]=useState(false);const [error,setError]=useState(''); const [modeMenu,setModeMenu]=useState(false);const [obstruction,setObstruction]=useState(0);
+ const [selection,setSelection]=useState(0);
+ const [theme,setTheme]=useState<'dark'|'light'>(()=>{try{return localStorage.getItem('fms-theme')==='light'?'light':'dark'}catch{return 'dark'}});
+ const [log,setLog]=useState<Log[]>([{time:Date.now(),message:'Virtual sticker connected',mode:'simulation'}]);
+ const previous=useRef<{mode:Mode;state:TrackerState}>({mode:'simulation',state:sim.getState()});
+ const reduced=useReducedMotion();
+ const isSim=mode==='simulation';const connected=state.connected;const low=state.battery!==null&&state.battery<=15;
+ const level=isSim?signal(state.distance===null?null:state.distance+obstruction*12,connected):0;
+ const rssi=connected&&isSim?-Math.round(43+Math.max(0,(state.distance??0))*2.5+obstruction*18):null;
+ const status=connected?(isSim?'Connected — simulated':'Connected'):state.paired?(isSim?'Out of range — simulated':'Disconnected'):(isSim?'Not paired — simulated':'Not paired');
+ useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('fms-theme',theme)}catch{}},[theme]);
+ useEffect(()=>{setState(adapter.getState());return adapter.subscribe(setState)},[adapter]);
+ useEffect(()=>{if(!state.ringing||!isSim)stopBeep()},[state.ringing,isSim]);
+ useEffect(()=>{if(!state.ringing)return;const t=window.setTimeout(()=>{stopBeep();void adapter.ring(false).catch(()=>{})},10000);return()=>clearTimeout(t)},[state.ringing,adapter]);
+ useEffect(()=>{const last=previous.current;const messages:string[]=[];
+  if(last.mode===mode){
+   if(last.state.connected!==state.connected)messages.push(state.connected?(isSim?'Virtual sticker connected':'Bluetooth connected'):(isSim?'Simulated connection lost':'Bluetooth disconnected'));
+   if(last.state.ringing!==state.ringing)messages.push(state.ringing?'Ring started':'Ring stopped');
+   if(last.state.battery!==null&&state.battery!==null&&last.state.battery>15&&state.battery<=15)messages.push('Low battery');
   }
-  async function changeMode(next: Mode) {
-    if(next === mode) return;
-    await run(async () => { stopBeep(); await adapter.disconnect(); setMode(next); setState((next === 'simulation' ? sim : hardware).getState()); });
-  }
-  async function toggleRing() {
-    await run(async () => {
-      const enabled = !state.ringing;
-      if (mode === 'simulation' && enabled) {
-        await startBeep();
-        try { await adapter.ring(true); } catch(e) { stopBeep(); throw e; }
-      } else { stopBeep(); await adapter.ring(enabled); }
-    });
-  }
-  const reducedMotion = useReducedMotion();
-  const connected = state.connected;
-  const level = signal(state.distance, connected);
-  const status = !state.paired ? 'Not paired' : connected ? 'Connected' : 'Out of range';
-  const proximityLabel = !state.paired ? 'Pair your sticker' : proximity(state.distance, connected);
-  return <div className="shell">
-    <header className="topbar">
-      <a className="brand stikko-brand" href="#top" aria-label="Stikko home"><PeelMark/>stikko<span>.</span></a>
-      <button className="icon-button" onClick={() => setShowInfo(!showInfo)} aria-expanded={showInfo} aria-label="About this prototype">?</button>
-    </header>
-    <main id="top">
-      <section className="intro">
-        <div><h1>Find what matters<span className="headline-dot">.</span></h1><p className="sub">Your sticker, right where you need it.</p></div>
-        <div className="segmented" aria-label="Tracker mode"><button aria-pressed={mode==='simulation'} disabled={busy} onClick={() => void changeMode('simulation')}>Simulator</button><button aria-pressed={mode==='hardware'} disabled={busy} onClick={() => void changeMode('hardware')}>Hardware</button></div>
-      </section>
-      {showInfo && <aside className="notice info"><strong>About the prototype</strong><p>Simulator mode requires no physical sticker. Its distance, battery and location are demonstration values. Hardware mode uses an experimental custom BLE profile and does not support precise distance measurement.</p><button className="plain" onClick={()=>setShowInfo(false)}>Close</button></aside>}
-      {mode==='hardware' && <aside className="notice info"><strong>Hardware lab</strong><p>{hasBluetooth() ? 'Connect a sticker running the documented BLE firmware profile. Battery is read on connection; proximity is not available.' : 'Web Bluetooth is not supported in this browser. Use a compatible Chromium browser on HTTPS or localhost.'} No live device has been validated yet.</p></aside>}
-      {error && <aside className="notice danger" role="alert">{error}<button className="plain" onClick={()=>setError('')}>Dismiss</button></aside>}
-      {state.alert && alerts && <aside className="notice danger" role="alert"><div><strong>Sticker left behind</strong><p>Connection lost. Check the last known location.</p></div><button className="plain" onClick={()=>adapter.clearAlert()}>Dismiss</button></aside>}
-      <div className="layout">
-        <section className="tracker card" aria-label="Tracker">
-          {connected && !reducedMotion && <BorderBeam size={180} duration={9} colorFrom="#B9A2FF" colorTo="#C5FF41" />}
-          <div className="card-top"><div className="device-id"><span className="dot-device" aria-hidden="true"><PeelMark/></span><div><h2>{state.name}</h2><p>{mode==='simulation'?'Virtual BLE tracker':'Bluetooth device'}</p></div></div><span className={'status '+(connected?'online':'offline')}><i/>{status}</span></div>
-          <div className={'radar '+(connected?'active':'')+(state.ringing?' ringing':'')} aria-label="Illustration of adhesive tracker">
-            <Ripple className="radar-ripple" mainCircleSize={100} mainCircleOpacity={0.44} numCircles={6} aria-hidden="true"/>
-            <div className="cross horizontal"/><div className="cross vertical"/>
-            <div className="sticker"><div className="sticker-antenna"><i/><i/><i/></div><div className="sticker-logo"><PeelMark ink/></div><div className="sticker-vents"><i/><i/><i/><i/></div><span className={'led '+(connected?'lit':'')}/></div>
-            <div className="radar-label"><i/> {state.ringing?'RINGING':connected?'SIGNAL ACTIVE':'TRACKER CONCEPT'}</div>
-          </div>
-          <div className="reading"><p className="eyebrow">PROXIMITY</p><h3>{proximityLabel}</h3><div className="distance">{connected&&state.distance!==null?<><strong><Reading value={state.distance} decimals={1}/></strong><span> m away (simulated)</span></>:<span>{connected?'BLE connected':'No active connection'}</span>}</div><div className="signal" aria-label={level+' of 5 signal bars'}>{Array.from({length:5},(_,i)=><i className={i<level?'filled':''} key={i}/>)}</div></div>
-          <div className="actions"><ShimmerButton className="primary" background="#C5FF41" shimmerColor="#F8F7FC" shimmerDuration="3.6s" borderRadius="16px" disabled={busy||!connected} onClick={()=>void toggleRing()}><span aria-hidden="true">{state.ringing?'■':'◖))'}</span>{state.ringing?'Stop ringing':'Ring sticker'}</ShimmerButton><button className="secondary" disabled={busy || (mode==='hardware'&&!hasBluetooth()&&!state.paired)} onClick={()=>void run(state.paired?adapter.disconnect:adapter.connect)}>{state.paired?'Unpair':'Pair sticker'}</button></div>
-          <p className="hint">{mode==='simulation'?'Virtual ring plays through this device.':'Ring command is sent to the physical tracker.'} Auto-stops after 10 sec.</p>
-        </section>
-        <div className="side">
-          <MagicCard className="card magic-panel details-panel" gradientFrom="#B9A2FF" gradientTo="#FF86B7" gradientColor="#B9A2FF" gradientOpacity={0.12}><section className="details"><div className="section-heading"><h2>Sticker health</h2><span className="detail-icon battery-icon" aria-hidden="true">▰</span></div><div className="battery-read"><strong>{state.battery===null?'—':<><Reading value={state.battery}/>%</>}</strong><span>{state.battery===null?'Unknown':state.battery<=15?'Low battery':'Battery remaining'}</span></div><div className="battery-track"><div style={{width:(state.battery??0)+'%',background:state.battery!==null&&state.battery<=15?'#FF86B7':undefined}}/></div><div className="rule"/><div className="switch-row"><div><strong>Separation alerts</strong><p>Notify inside this dashboard on disconnect</p></div><button className={'switch '+(alerts?'on':'')} role="switch" aria-checked={alerts} aria-label="Separation alerts" onClick={()=>setAlerts(!alerts)}><i/></button></div></section></MagicCard>
-          <MagicCard className="card magic-panel location-panel" gradientFrom="#FF86B7" gradientTo="#B9A2FF" gradientColor="#FF86B7" gradientOpacity={0.1}><section className="last"><div className="section-heading"><h2>Last known location</h2><span className="detail-icon location-icon" aria-hidden="true">⌖</span></div>
-            <div className="map" aria-label="Illustrative location display"><div className="map-grid"/><div className="map-road a"/><div className="map-road b"/><div className="map-road c"/><div className="map-park"/><div className={'map-pin '+(!state.lastSeen?'muted':'')}><i/></div><span className="map-caption">{state.lastSeen?.simulated?'DEMO MAP · NOT LIVE':state.lastSeen?'LOCATION RECORDED':'NO LOCATION YET'}</span></div>
-            <strong>{state.lastSeen?.label??'No location recorded'}</strong><p>{state.lastSeen ? new Date(state.lastSeen.timestamp).toLocaleString() : mode==='simulation'?'Pair the simulator to record a demo location.':'Connect and record your phone location.'}</p>
-            {state.lastSeen && <p className="coordinates">{state.lastSeen.lat.toFixed(4)}, {state.lastSeen.lon.toFixed(4)} {state.lastSeen.simulated?'· mock coordinates':''}</p>}
-            {mode==='hardware' && <button className="secondary wide" disabled={!connected||busy} onClick={()=>void run(hardware.rememberLocation)}>Record phone location</button>}
-          </section></MagicCard>
-        </div>
-      </div>
-      {mode==='simulation' && <section className="card simulation"><div className="section-heading"><div><h2>Simulation lab</h2><p>Test how the application reacts without a device.</p></div><button className="plain reset" onClick={()=>{stopBeep();sim.reset();setError('');}}>Reset</button></div><div className="sim-controls"><div><label htmlFor="distance">Distance from sticker <strong>{state.distance?.toFixed(1)} m</strong></label><input id="distance" type="range" min="0.5" max="30" step="0.5" value={state.distance??2} onChange={e=>sim.move(Number(e.target.value))}/><div className="range-labels"><span>0.5 m</span><span>20 m disconnect threshold</span><span>30 m</span></div></div><div><label htmlFor="battery">Battery level <strong>{state.battery}%</strong></label><input id="battery" type="range" min="0" max="100" value={state.battery??0} onChange={e=>sim.setBattery(Number(e.target.value))}/><div className="range-labels"><span>Depleted</span><span>Full</span></div></div></div><div className="scenarios"><button className="chip" onClick={()=>sim.move(2)}>Nearby</button><button className="chip" onClick={()=>sim.move(25)}>Walk away</button><button className="chip" onClick={()=>sim.setBattery(10)}>Low battery</button><button className="chip" onClick={()=>sim.setBattery(100)}>Recharge</button></div></section>}
-      <footer><span>STIKKO / PROTOTYPE v0.3 <a className="block mt-1 text-[#B9A2FF] underline text-[11px] normal-case tracking-normal" href="./NOTICE.txt" target="_blank" rel="noopener noreferrer">© 2026 John Darby &amp; Angelina Bruso. All rights reserved.</a></span><span>{mode==='simulation'?'SIMULATED DATA · NO REAL TRACKING':'EXPERIMENTAL HARDWARE MODE'}</span></footer>
-    </main>
-  </div>;
+  if(messages.length)setLog(l=>[...messages.map(message=>({time:Date.now(),message,mode})),...l].slice(0,60));previous.current={mode,state};
+ },[mode,state,isSim]);
+ useEffect(()=>()=>{stopBeep();sim.dispose();hardware.dispose()},[sim,hardware]);
+ function go(next:Page){if(next==='demo'&&state.ringing){stopBeep();void adapter.ring(false).catch(()=>{})}setPage(next);setModeMenu(false);window.scrollTo({top:0,behavior:'instant'})}
+ async function run(action:()=>Promise<void>){setBusy(true);setError('');try{await action()}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function changeMode(next:Mode){setModeMenu(false);if(next===mode)return;await run(async()=>{stopBeep();await adapter.disconnect();const newAdapter=next==='simulation'?sim:hardware;if(next==='simulation'){await sim.connect()}setMode(next);setState(newAdapter.getState());setPage('home')})}
+ async function toggleRing(){await run(async()=>{const enabled=!state.ringing;if(isSim&&enabled){await startBeep();try{await adapter.ring(true);navigator.vibrate?.(25)}catch(e){stopBeep();throw e}}else{stopBeep();await adapter.ring(enabled)}})}
+ function setObs(value:number){setObstruction(value);sim.setObstruction(value)}
+ async function preset(which:'near'|'lost'|'low'){await run(async()=>{setObs(0);sim.setBattery(which==='low'?10:82);sim.move(which==='lost'?26:which==='near'?1.5:3.2);if(!sim.getState().paired)await sim.connect()})}
+ async function reset(){await run(async()=>{stopBeep();sim.reset();setObstruction(0);await sim.connect();setLog([{time:Date.now(),message:'Simulation reset · virtual sticker connected',mode:'simulation'}])})}
+ function ringButton(){return <button className={'primary ring-btn '+(state.ringing?'stop':'')} onClick={()=>void toggleRing()} disabled={!connected||busy}>{state.ringing?<CircleStop/>:<BellRing/>}<span>{state.ringing?'Stop ringing':'Ring sticker'}</span>{state.ringing?<span className="ring-indicator"/>:null}</button>}
+ function connectButton(){return <button className="secondary" disabled={busy||(!isSim&&!hasBluetooth()&&!state.paired)} onClick={()=>void run(state.paired?adapter.disconnect:adapter.connect)}>{state.paired?<BluetoothOff/>:<Bluetooth/>}{state.paired?'Disconnect':'Connect sticker'}</button>}
+ function statusPill(){return <span className={'status-pill '+(connected?'online':state.paired?'lost':'neutral')} role="status" aria-live="polite">{connected?<Bluetooth size={15}/>:<BluetoothOff size={15}/>} {status}</span>}
+ const records=log.filter(l=>l.mode===mode);
+ function History({all=false}:{all?:boolean}){return <div className="history">{(all?records:records.slice(0,5)).length?(all?records:records.slice(0,5)).map((l,i)=><div className="event" key={`${l.time}-${i}`}><span className="event-icon">{l.message.includes('lost')||l.message.includes('disconnected')?<BluetoothOff size={18}/>:l.message.includes('Ring')?<BellRing size={18}/>:l.message.includes('battery')?<Battery size={18}/>:<Bluetooth size={18}/>}</span><div><strong>{l.message}</strong><small>{l.mode==='simulation'?'Simulated event':'Hardware event'}</small></div><time>{formatTime(l.time)}</time></div>):<p className="muted">No connection events yet.</p>}</div>}
+ return <div className="app">
+ <header className="topbar"><div className="shell header-inner"><button className="brand" onClick={()=>go('home')} aria-label="Stikko home"><svg className="calm-peel" viewBox="0 0 100 100" aria-hidden="true"><path fill="var(--primary)" d="M23 6h39c4 0 8 2 11 5l17 18c3 3 4 7 4 12v37c0 12-7 19-19 19H23C11 97 4 90 4 78V25C4 13 11 6 23 6Z"/><path fill="none" stroke="var(--primary-ink)" strokeWidth="6" strokeLinejoin="round" d="M64 8v19c0 8 5 12 13 12h15"/><path fill="none" stroke="var(--primary-ink)" strokeLinecap="round" strokeWidth="7" d="M53 47a18 18 0 0 1 0 25M65 42a30 30 0 0 1 0 36"/><circle cx="41" cy="60" r="6.5" fill="var(--primary-ink)"/></svg><span>stikko<span className="brand-period">.</span></span></button><div className="header-actions"><div className="mode-wrap"><button className="mode-pill" onClick={()=>setModeMenu(!modeMenu)} aria-expanded={modeMenu} aria-label="Switch tracker mode"><span className="mode-dot"/>{isSim?'SIMULATION':'HARDWARE'}<ChevronDown size={14}/></button>{modeMenu&&<div className="mode-menu" role="group" aria-label="Tracker mode"><button disabled={busy} aria-pressed={isSim} onClick={()=>void changeMode('simulation')}>Simulation<span>Virtual data</span></button><button disabled={busy} aria-pressed={!isSim} onClick={()=>void changeMode('hardware')}>Hardware<span>Bluetooth</span></button></div>}</div><button className="icon-button theme-toggle" aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button></div></div></header>
+ <main className={`shell content page-${page}`}>
+ {error&&<div className="notice danger" role="alert"><span>{error}</span><button className="icon-button" aria-label="Dismiss error" onClick={()=>setError('')}><X/></button></div>}
+ {state.alert&&page!=='lab'&&<div className="notice danger" role="alert"><BluetoothOff/><span><strong>Sticker left behind</strong><small>{isSim?'Simulated connection lost.':'Bluetooth connection lost.'}</small></span><button className="icon-button" aria-label="Dismiss alert" onClick={()=>adapter.clearAlert()}><X/></button></div>}
+ <motion.div key={page} initial={reduced?false:{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:reduced?0:.22}} className="page-content">
+ {page==='home'&&<>
+ <div className="page-heading"><div><h1>Your sticker</h1><p>Small enough to stick. Smart enough to find.</p></div><span className="prototype-tag"><span/> Product prototype</span></div>
+ {!isSim&&<div className="notice"><Bluetooth size={20}/><div><strong>Experimental hardware mode</strong><small>{hasBluetooth()?'Pair a compatible sticker running the custom BLE firmware. Precise location is unavailable.':'Web Bluetooth requires a supported Chromium browser over HTTPS or localhost.'} Hardware not physically validated.</small></div></div>}
+ <div className="home-grid">
+  <section className="card device-card"><div className="device-head"><div><p className="caption">YOUR DEVICE</p><h2>{state.name}</h2></div><span className="concept-label"><Layers3 size={15}/> Concept</span></div>
+   <div className="hero-product"><Sticker ringing={state.ringing}/><div className="product-caption"><span>Adhesive BLE sticker</span><span>Concept render</span></div></div>
+   <div className="device-bottom">{statusPill()}<span className="device-meta">{isSim?'Virtual device':'Bluetooth device'}</span></div>
+  </section>
+  <section className="card control-card"><div className="control-heading"><div><p className="caption">DEVICE STATUS</p><h2>{connected?'Ready to find':state.paired?'Connection lost':'Connect sticker'}</h2></div><span className="device-icon"><Radio/></span></div>
+   <div className="metric-row"><BatteryRing value={state.battery}/><div><strong className={low?'danger-text':''}>{state.battery===null?'Battery unavailable':`Battery ${state.battery}%`}{isSim?' — simulated':''}</strong><small>{low?'Low battery':state.battery===null?'Connect to read battery':'Power level'}</small></div></div>
+   <div className="metric-row"><span className="metric-glyph"><Bars level={level}/></span><div><strong>{isSim?'Simulated RSSI':'Signal strength'}</strong><small>{rssi!==null?`${rssi} dBm · ${proximity(state.distance,connected)}`:isSim?'No simulated signal':'RSSI unavailable over this adapter'}</small></div></div>
+   <div className="control-actions">{ringButton()}{connectButton()}<p className="hint">{isSim?'Simulated ring plays through your device.':'Ring command sent to connected BLE hardware.'} Stops after 10 seconds.</p></div>
+  </section>
+ </div>
+ <section className="demo-entry"><div><span className="quick-icon"><Crosshair/></span><div><h3>Try the live product demo</h3><small>Stick Stikko on an object, lose it, then find it.</small></div></div><button className="primary" onClick={()=>go('demo')}>Live demo <ChevronRight size={17}/></button></section>
+ <div className="quick-grid">
+ <button className="card quick-card" onClick={()=>go('find')}><span className="quick-icon"><Crosshair/></span><div><strong>Find precisely</strong><small>{isSim?'Proximity simulation':'Bluetooth connection'}</small></div><ChevronRight className="quick-chevron"/></button>
+ <button className="card quick-card" onClick={()=>go('location')}><span className="quick-icon"><MapPin/></span><div><strong>Last known</strong><small>{state.lastSeen?.simulated?'Simulated location event':state.lastSeen?'Phone location recorded':'No location recorded'}</small></div><ChevronRight className="quick-chevron"/></button>
+ <button className="card quick-card" onClick={()=>go('concept')}><span className="quick-icon"><Layers3/></span><div><strong>Hardware concept</strong><small>Explore the layers</small></div><ChevronRight className="quick-chevron"/></button>
+ </div></>}
+ {page==='demo'&&<LiveDemo exit={()=>go('home')}/> }
+ {page==='find'&&<>
+ <div className="page-heading"><div><h1>Find precisely</h1><p>{isSim?'A simulated proximity experience.':'Find using the Bluetooth connection.'}</p></div><span className="prototype-tag">{isSim?'SIMULATION':'HARDWARE'}</span></div>
+ <div className="find-grid"><section className="card radar-card"><div className="radar-head">{statusPill()}<span className="caption">{isSim?'DEMO RADAR':'BLE ONLY'}</span></div>
+ <div className={'radar-field '+(connected&&isSim?'active':'')} aria-label="Illustrative proximity radar">
+ <div className="radar-axis x"/><div className="radar-axis y"/>{[1,2,3,4].map(i=><div className={'radar-circle radar-ripple '+(i===4?'outer':'')} key={i} style={{width:i*23+'%',aspectRatio:'1',animationDelay:`${i*-.22}s`}}/>)}
+ <div className="radar-direction">{connected&&isSim?<Navigation size={24}/>:<Crosshair size={24}/>}</div>
+ <div className={'radar-target '+(connected&&isSim?'locked':'')}><span><Radio size={27}/></span></div><span className="radar-edge">ILLUSTRATIVE FIELD</span></div>
+ <div className="distance-block"><span className="caption">{isSim?'SIMULATED DISTANCE':'DISTANCE UNAVAILABLE'}</span><div className="distance">{connected&&isSim&&state.distance!==null?<><strong>≈ {state.distance.toFixed(1)}</strong><span> m</span></>:<strong>—</strong>}</div><span className="distance-pill">{isSim?'Simulated distance':'No UWB ranging'}</span></div>
+ </section><section className="card find-sheet"><span className="sheet-handle"/><div className="sheet-icon"><Navigation/></div><h2>{isSim&&connected?'Move slowly':isSim?'No simulated signal':'Bluetooth only'}</h2><p>{isSim?connected?'Use the lab controls to see how the illustrative radar responds as you approach.':'Reconnect the virtual sticker or adjust its distance in the lab.':'This prototype does not measure direction or distance on physical BLE devices.'}</p>
+ <div className="signal-row"><div><strong>{isSim?'Simulated signal':'Signal unavailable'}</strong><small>{isSim&&connected?proximity(state.distance,connected):'Not measured'}</small></div><Bars level={level}/></div>{ringButton()}<button className="secondary" onClick={()=>go(isSim?'lab':'home')}>{isSim?'Open Simulation Lab':'Return home'}<ChevronRight size={18}/></button></section></div>
+ </>}
+ {page==='location'&&<>
+ <div className="page-heading"><div><h1>Location</h1><p>Connection history, not a live GPS feed.</p></div></div>
+ <div className="location-grid"><section className="card location-card"><div className="abstract-map"><div className="grid-center"><MapPin size={38}/><h2>{state.lastSeen&&!state.lastSeen.simulated?'Phone location recorded':'No real GPS data yet'}</h2><p>{state.lastSeen&&!state.lastSeen.simulated?'Recorded by this browser while connected.':'No fabricated addresses or coordinates.'}</p></div><span className="map-note">LOCATION PLACEHOLDER</span></div>
+ <div className="last-row"><span className="quick-icon"><LocateFixed/></span><div><strong>{state.lastSeen?.simulated?'Last known — simulated':state.lastSeen?'Last known — phone location':'No location recorded'}</strong><small>{state.lastSeen?`Recorded ${formatTime(state.lastSeen.timestamp)}`:'Connect a sticker to record a location.'}</small>{state.lastSeen&&!state.lastSeen.simulated&&<small className="coordinates">{state.lastSeen.lat?.toFixed(5)}, {state.lastSeen.lon?.toFixed(5)}</small>}</div></div>
+ {!isSim&&<button className="secondary" disabled={!connected||busy} onClick={()=>void run(hardware.rememberLocation)}>Record phone location</button>}</section>
+ <section className="card history-card"><h2>Connection history</h2><p className="muted">{isSim?'Simulated events only.':'Events from the current hardware session.'}</p><History/></section></div></>}
+ {page==='concept'&&<>
+ <div className="page-heading"><div><h1>Hardware concept</h1><p>Explore the proposed adhesive BLE sticker.</p></div><span className="concept-badge"><Layers3 size={16}/> Concept — not physically validated</span></div>
+ <section className="concept-grid"><div className="card exploded-card"><div className="exploded-top"><span className="caption">EXPLODED VIEW</span><span className="annotation"><span/> Select a layer</span></div><Sticker exploded selected={selection} select={setSelection}/><div className="exploded-caption">Concept illustration · not to scale</div></div>
+ <div className="card layers-card"><h2>Inside the sticker</h2><div className="layer-list">{layers.map((l,i)=><button className={'layer '+(selection===i?'selected':'')} key={l.name} onClick={()=>setSelection(i)} aria-pressed={selection===i}><span className="layer-swatch" style={{background:l.color}}/><strong>{l.name}</strong><ChevronRight size={18}/></button>)}</div><div className="layer-info" aria-live="polite"><h3>{layers[selection].name}</h3><p>{layers[selection].detail}</p></div></div></section>
+ </>}
+ {page==='lab'&&<>
+ <div className="page-heading"><div><h1>Simulation Lab</h1><p>Test realistic product states without a physical sticker.</p></div><button className="secondary reset-btn" disabled={!isSim||busy} onClick={()=>void reset()}><RotateCcw size={17}/> Reset</button></div>
+ <div className="lab-banner"><FlaskConical size={20}/><div><strong>Simulation only</strong><small>All lab controls and readings are virtual. They do not affect Bluetooth hardware.</small></div></div>
+ {!isSim?<div className="card disabled-lab"><h2>Lab controls unavailable in Hardware mode</h2><p>Switch to Simulation before changing virtual measurements.</p><button className="primary" onClick={()=>void changeMode('simulation')}>Switch to Simulation</button></div>:<div className="lab-grid"><section className="card lab-card"><h2>Environment</h2><div className="presets">{([{id:'near',label:'Near',I:LocateFixed},{id:'lost',label:'Lost',I:BluetoothOff},{id:'low',label:'Low battery',I:Battery}] as const).map(({id,label,I})=><button className="preset" key={id} onClick={()=>void preset(id)} disabled={busy}><I size={19}/>{label}</button>)}</div>
+ <div className="slider-group"><label htmlFor="distance">Simulated distance <strong>{state.distance?.toFixed(1)} m</strong></label><input id="distance" type="range" min=".5" max="30" step=".1" value={state.distance??3.2} onChange={e=>sim.move(Number(e.target.value))}/><div className="range-labels"><span>0.5 m</span><span>30 m</span></div></div>
+ <div className="slider-group"><label htmlFor="obstruction">Signal obstruction <strong>{Math.round(obstruction*100)}%</strong></label><input id="obstruction" type="range" min="0" max="100" step="10" value={obstruction*100} onChange={e=>setObs(Number(e.target.value)/100)}/><div className="range-labels"><span>Clear</span><span>Obstructed</span></div></div>
+ <div className="slider-group"><label htmlFor="battery">Simulated battery <strong>{state.battery}%</strong></label><input id="battery" type="range" min="0" max="100" value={state.battery??0} onChange={e=>sim.setBattery(Number(e.target.value))}/><div className="range-labels"><span>Empty</span><span>Full</span></div></div>
+ <div className="connection-control"><div><strong>Virtual connection</strong><small>{state.paired?'Pairing enabled':'Pairing disabled'}</small></div><button role="switch" className={'switch '+(state.paired?'on':'')} aria-label="Virtual connection" aria-checked={state.paired} disabled={busy} onClick={()=>void run(state.paired?sim.disconnect:sim.connect)}><span/></button></div></section>
+ <section className="card event-card"><div className="event-card-heading"><div><h2>Simulated readings</h2><p className="muted">Changes appear in real time.</p></div><span className="lab-icon"><Signal/></span></div><div className="lab-readouts"><div><small>RSSI · simulated</small><strong>{rssi===null?'—':rssi+' dBm'}</strong></div><div><small>Battery · simulated</small><strong>{state.battery}%</strong></div></div><div className="lab-status">{statusPill()}</div><div className="divider"/><h2>Event log</h2><History all/></section></div>}
+ </>}
+ </motion.div>
+ <footer><span>© 2026 John Darby &amp; Angelina Bruso. All rights reserved.</span><span>{isSim?'Simulation prototype · No actual tracking':'Experimental hardware · Not physically validated'}</span></footer>
+ </main>
+ <nav className="bottom-nav" aria-label="Primary navigation"><div>{nav.map(({id,label,Icon})=><button key={id} className={page===id||id==='home'&&page==='concept'?'active':''} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon size={22}/><span>{label}</span></button>)}</div></nav>
+ </div>
 }
 createRoot(document.getElementById('root')!).render(<App/>);
-

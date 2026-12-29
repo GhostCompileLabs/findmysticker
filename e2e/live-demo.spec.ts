@@ -1,0 +1,34 @@
+import {test,expect} from '@playwright/test';
+import {pathToFileURL} from 'node:url';import {resolve} from 'node:path';
+const url=pathToFileURL(resolve('dist/demo.html')).href;
+test('attach, hide, separate, reconnect, ring and recover on mobile',async({page})=>{
+ await page.goto(url);await page.getByRole('button',{name:'Live demo'}).click();
+ await page.getByRole('button',{name:'Pen',exact:true}).click();
+ await page.getByRole('button',{name:'Drag Stikko onto object'}).click();
+ await expect(page.locator('.demo-object-caption').getByText('Stikko attached',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Continue'}).click();
+ await page.getByRole('button',{name:'Hide my pen'}).click();
+ await page.getByRole('button',{name:'Leave room · separation test'}).click();
+ await expect(page.getByRole('alert')).toContainText('Separation alert');
+ await page.getByRole('button',{name:'Return to living room'}).click();
+ await page.getByRole('button',{name:'Guide me'}).click();
+ await expect(page.getByRole('button',{name:'Recover pen'})).toBeEnabled({timeout:15000});
+ await page.getByRole('button',{name:'Ring sticker'}).click();
+ await expect(page.getByRole('button',{name:'Stop ringing'})).toBeVisible();
+ await page.getByRole('button',{name:'Recover pen'}).click();
+ await expect(page.getByText('Pen found!')).toBeVisible();
+ await page.getByRole('button',{name:'Find another object'}).click();
+ await expect(page.getByRole('heading',{name:'What do you lose?'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('desktop guided demo and return to existing tracker',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});await page.goto(url);
+ await page.getByRole('button',{name:'Live demo'}).click();
+ await page.getByRole('button',{name:'Wallet',exact:true}).click();
+ await page.getByRole('button',{name:'Try guided demo'}).click();
+ await expect(page.getByRole('button',{name:'Recover wallet'})).toBeEnabled({timeout:15000});
+ await page.getByRole('button',{name:'Recover wallet'}).click();
+ await page.getByRole('button',{name:'Replay recovery route'}).click();
+ await expect(page.getByRole('button',{name:'Replaying route…'})).toBeDisabled();
+ await page.getByRole('button',{name:'Back to tracker'}).click();await expect(page.getByRole('heading',{name:'Your sticker'})).toBeVisible();
+});
