@@ -1,7 +1,7 @@
-FindMySticker
+Stikko (formerly FindMySticker)
 
 Copyright © 2026 John Darby & Angelina Bruso.
-All rights reserved in the original FindMySticker project material. This notice does not change any third-party license or assert rights over third-party code, fonts, or other assets. Third-party components remain under their respective licenses.
+All rights reserved in the original Stikko project material. This notice does not change any third-party license or assert rights over third-party code, fonts, or other assets. Third-party components remain under their respective licenses.
 
 Third-party notices
 
@@ -27,4 +27,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
 

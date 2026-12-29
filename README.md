@@ -1,6 +1,6 @@
-# FindMySticker
+# Stikko (formerly FindMySticker)
 
-Private proof-of-concept for a compact adhesive BLE item tracker. React + TypeScript + Vite. The simulator works without buying hardware; the real GATT adapter is experimental and requires compatible firmware.
+Public proof-of-concept for a compact adhesive BLE item tracker. React + TypeScript + Vite. The simulator works without buying hardware; the real GATT adapter is experimental and requires compatible firmware.
 
 ## Run on a Mac
 
@@ -31,27 +31,13 @@ Distance is a model, not measured RSSI. The 20 m threshold is illustrative. Batt
 - `src/main.tsx` — mobile-first dashboard
 - `tests/` — behavior tests
 - `docs/BLE-PROTOCOL.md` — firmware contract and limitations
-- `.github/workflows/` — CI and manual-only Pages configuration
+- `.github/workflows/` — CI and approval-gated Pages configuration
 
-## GitHub: keep private
+## GitHub and approved deployment
 
-Prepared for GhostCompileLabs/findmysticker. No repository is created or site published by these files. After reviewing and extracting the archive, run from the project directory:
+Repository: `GhostCompileLabs/findmysticker`. The selected Stikko Peel logo is displayed in the app and favicon. See `public/NOTICE.txt` for the joint copyright and third-party notices. The source repository was made public with owner approval.
 
-```sh
-gh auth login
-gh api user --jq .login
-git init -b main
-git add .
-git commit -m "Build private FindMySticker prototype"
-gh repo create GhostCompileLabs/findmysticker --private --source=. --remote=origin --push
-gh repo view GhostCompileLabs/findmysticker --json visibility,url
-```
-
-Confirm account and PRIVATE visibility. If the repo already exists, stop and inspect it before pushing. Do not add a public license without the owner's approval. Private repository access is not a substitute for legal advice or patent protection.
-
-## GitHub Pages (do not enable until explicitly approved)
-
-Pages is not automatically deployed. The deployment workflow runs manually only, with confirmation input `PUBLISH`. GitHub Pages availability and site visibility depend on plan and repository settings; a private repo does not necessarily imply private Pages access. Only after the owner explicitly approves public exposure, configure Settings > Pages > GitHub Actions, review visibility, and dispatch the Pages workflow. CI is independent and builds/tests on pushes and pull requests without publishing.
+GitHub Pages requires the Pages source to be configured to GitHub Actions. The one-time approved Stikko release is triggered only by the Peel logo addition with the exact approved release commit message. Later changes require an explicit `PUBLISH` input via the manual Pages workflow. CI does not publish.
 
 ## Status
 
@@ -71,6 +57,6 @@ The Playwright suite exercises the mobile-sized dashboard and hardware-mode boun
 ## Verification for this delivery
 - TypeScript + production Vite build: passed.
 - Node test suite: 9 passed (including mocked GATT ring bytes and disconnection).
-- Playwright: 2 passed in headless Chromium at 390 px viewport.
+- Playwright: 4 passed in headless Chromium at 390 px viewport.
 - Desktop 1024 px and mobile 390 px layouts visually reviewed.
 - Physical tracker integration and audible volume on external hardware were not validated. Browser test checks the ring UI and audio API path; it does not acoustically measure the beep.

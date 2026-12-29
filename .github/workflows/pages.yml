@@ -1,5 +1,8 @@
-name: Deploy Pages (manual approval only)
+name: Deploy Pages (explicit approval only)
 on:
+  push:
+    branches: [feat/premium-magic-ui]
+    paths: [public/stikko-peel.svg]
   workflow_dispatch:
     inputs:
       approval:
@@ -15,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
-    if: ${{ inputs.approval == 'PUBLISH' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.approval == 'PUBLISH') || (github.event_name == 'push' && github.event.head_commit.message == 'Publish approved Stikko Peel identity') }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
