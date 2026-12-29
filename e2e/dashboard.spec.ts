@@ -38,3 +38,24 @@ test('hardware mode does not fabricate measurements', async ({page})=>{
   await page.getByRole('button',{name:'Simulator',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Simulation lab'})).toBeVisible();
 });
+
+test('reduced motion uses exact current measurements and suppresses radar animation', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto(url);
+  await expect(page.locator('.battery-read strong')).toHaveText('86%');
+  await page.getByRole('button',{name:'Pair sticker'}).click();
+  await expect(page.locator('.distance strong')).toHaveText('2.0');
+  await page.locator('#distance').fill('6');
+  await expect(page.locator('.distance strong')).toHaveText('6.0');
+  await page.locator('#battery').fill('10');
+  await expect(page.locator('.battery-read strong')).toHaveText('10%');
+  expect(await page.locator('.radar-ripple > div').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+});
+test('animated metrics initialize to the actual state even below the fold', async ({page})=>{
+  await page.goto(url);
+  await expect(page.locator('.battery-read strong')).toHaveText('86%');
+  await page.getByRole('button',{name:'Pair sticker'}).click();
+  await expect(page.locator('.distance strong')).toHaveText('2.0');
+  await page.locator('#battery').fill('35');
+  await expect(page.locator('.battery-read strong')).toHaveText('35%');
+});

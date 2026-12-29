@@ -1,3 +1,4 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-export default defineConfig({plugins:[react()],base:'./',build:{target:'es2022'}});
+import tailwindcss from '@tailwindcss/vite';
+export default defineConfig({plugins:[react(),tailwindcss()],base:'./',build:{target:'es2022',assetsInlineLimit:20000,rollupOptions:{output:{inlineDynamicImports:true}}}});
