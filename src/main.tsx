@@ -51,7 +51,7 @@ function App() {
   const proximityLabel = !state.paired ? 'Pair your sticker' : proximity(state.distance, connected);
   return <div className="shell">
     <header className="topbar">
-      <a className="brand" href="#top" aria-label="FindMySticker home"><span className="brandmark"><i/><i/><i/></span>findmy<span>sticker.</span></a>
+      <a className="brand" href="#top" aria-label="Stikko home"><span className="brandmark"><i/><i/><i/></span>stik<span>ko.</span></a>
       <button className="icon-button" onClick={() => setShowInfo(!showInfo)} aria-expanded={showInfo} aria-label="About this prototype">?</button>
     </header>
     <main id="top">
@@ -69,7 +69,7 @@ function App() {
           <div className={'radar '+(connected?'active':'')+(state.ringing?' ringing':'')} aria-label="Illustration of adhesive tracker">
             <div className="radar-ring r1"/><div className="radar-ring r2"/><div className="radar-ring r3"/><div className="radar-ring r4"/>
             <div className="cross horizontal"/><div className="cross vertical"/>
-            <div className="sticker"><div className="sticker-antenna"><i/><i/><i/></div><div className="sticker-logo">f.</div><div className="sticker-vents"><i/><i/><i/><i/></div><span className={'led '+(connected?'lit':'')}/></div>
+            <div className="sticker"><div className="sticker-antenna"><i/><i/><i/></div><div className="sticker-logo">s.</div><div className="sticker-vents"><i/><i/><i/><i/></div><span className={'led '+(connected?'lit':'')}/></div>
             <div className="radar-label"><i/> {state.ringing?'RINGING':connected?'SIGNAL ACTIVE':'TRACKER CONCEPT'}</div>
           </div>
           <div className="reading"><p className="eyebrow">PROXIMITY</p><h3>{proximityLabel}</h3><div className="distance">{connected&&state.distance!==null?<><strong>{state.distance.toFixed(1)}</strong><span> m away (simulated)</span></>:<span>{connected?'BLE connected':'No active connection'}</span>}</div><div className="signal" aria-label={level+' of 5 signal bars'}>{Array.from({length:5},(_,i)=><i className={i<level?'filled':''} key={i}/>)}</div></div>
@@ -87,7 +87,7 @@ function App() {
         </div>
       </div>
       {mode==='simulation' && <section className="card simulation"><div className="section-heading"><div><h2>Simulation lab</h2><p>Test how the application reacts without a device.</p></div><button className="plain reset" onClick={()=>{stopBeep();sim.reset();setError('');}}>Reset</button></div><div className="sim-controls"><div><label htmlFor="distance">Distance from sticker <strong>{state.distance?.toFixed(1)} m</strong></label><input id="distance" type="range" min="0.5" max="30" step="0.5" value={state.distance??2} onChange={e=>sim.move(Number(e.target.value))}/><div className="range-labels"><span>0.5 m</span><span>20 m disconnect threshold</span><span>30 m</span></div></div><div><label htmlFor="battery">Battery level <strong>{state.battery}%</strong></label><input id="battery" type="range" min="0" max="100" value={state.battery??0} onChange={e=>sim.setBattery(Number(e.target.value))}/><div className="range-labels"><span>Depleted</span><span>Full</span></div></div></div><div className="scenarios"><button className="chip" onClick={()=>sim.move(2)}>Nearby</button><button className="chip" onClick={()=>sim.move(25)}>Walk away</button><button className="chip" onClick={()=>sim.setBattery(10)}>Low battery</button><button className="chip" onClick={()=>sim.setBattery(100)}>Recharge</button></div></section>}
-      <footer><span>FINDMYSTICKER / PROTOTYPE v0.1</span><span>{mode==='simulation'?'SIMULATED DATA · NO REAL TRACKING':'EXPERIMENTAL HARDWARE MODE'}</span></footer>
+      <footer><span>STIKKO / PROTOTYPE v0.1</span><span>{mode==='simulation'?'SIMULATED DATA · NO REAL TRACKING':'EXPERIMENTAL HARDWARE MODE'}</span></footer>
     </main>
   </div>;
 }

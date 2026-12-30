@@ -1,12 +1,14 @@
-# FindMySticker
+# Stikko
 
-Private proof-of-concept for a compact adhesive BLE item tracker. React + TypeScript + Vite. The simulator works without buying hardware; the real GATT adapter is experimental and requires compatible firmware.
+Proof-of-concept for a compact adhesive BLE item tracker. React + TypeScript + Vite. The simulator works without buying hardware; the real GATT adapter is experimental and requires compatible firmware.
 
-## Run on a Mac
+## Run locally
 
 Requires Node.js 22+ and npm.
 
 ```sh
+git clone https://github.com/GhostCompileLabs/stikko.git
+cd stikko
 npm ci
 npm test
 npm run dev
@@ -33,25 +35,11 @@ Distance is a model, not measured RSSI. The 20 m threshold is illustrative. Batt
 - `docs/BLE-PROTOCOL.md` — firmware contract and limitations
 - `.github/workflows/` — CI and manual-only Pages configuration
 
-## GitHub: keep private
+## Repository and deployment
 
-Prepared for GhostCompileLabs/findmysticker. No repository is created or site published by these files. After reviewing and extracting the archive, run from the project directory:
+This is the public Stikko prototype repository, formerly named FindMySticker. Work on feature branches and open pull requests against `main`. CI builds and tests changes without publishing them.
 
-```sh
-gh auth login
-gh api user --jq .login
-git init -b main
-git add .
-git commit -m "Build private FindMySticker prototype"
-gh repo create GhostCompileLabs/findmysticker --private --source=. --remote=origin --push
-gh repo view GhostCompileLabs/findmysticker --json visibility,url
-```
-
-Confirm account and PRIVATE visibility. If the repo already exists, stop and inspect it before pushing. Do not add a public license without the owner's approval. Private repository access is not a substitute for legal advice or patent protection.
-
-## GitHub Pages (do not enable until explicitly approved)
-
-Pages is not automatically deployed. The deployment workflow runs manually only, with confirmation input `PUBLISH`. GitHub Pages availability and site visibility depend on plan and repository settings; a private repo does not necessarily imply private Pages access. Only after the owner explicitly approves public exposure, configure Settings > Pages > GitHub Actions, review visibility, and dispatch the Pages workflow. CI is independent and builds/tests on pushes and pull requests without publishing.
+The GitHub Pages workflow is manual-only and requires the confirmation input `PUBLISH`. A merge does not automatically deploy a new version of the demo. Review the changes and confirm publication before running that workflow.
 
 ## Status
 
@@ -68,7 +56,7 @@ npm run test:e2e
 
 The Playwright suite exercises the mobile-sized dashboard and hardware-mode boundary. A compatible Chromium executable may be supplied through CHROMIUM_PATH. Physical hardware remains untested.
 
-## Verification for this delivery
+## Initial prototype verification
 - TypeScript + production Vite build: passed.
 - Node test suite: 9 passed (including mocked GATT ring bytes and disconnection).
 - Playwright: 2 passed in headless Chromium at 390 px viewport.
