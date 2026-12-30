@@ -5,6 +5,9 @@ const url=pathToFileURL(resolve('dist/demo.html')).href;
 test('mobile simulator: pair, ring, disconnect, reconnect, battery and reset', async ({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);
+  await expect(page).toHaveTitle('Stikko — Tracker prototype');
+  await expect(page.getByRole('link',{name:'Stikko home'})).toBeVisible();
+  await expect(page.getByText('STIKKO / PROTOTYPE v0.1')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Find what matters.'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await expect(page.getByRole('button',{name:'Ring sticker'})).toBeDisabled();
